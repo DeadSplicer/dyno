@@ -1,0 +1,461 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CKM Dyno Days — Leaderboard</title>
+<style>
+  :root {
+    --blue: #0079e7;
+    --blue-dk: #005bb0;
+    --bg: #232323;
+    --card: #1a1a1a;
+    --mid: #2e2e2e;
+    --border: #3a3a3a;
+    --muted: #666;
+    --white: #fff;
+    --off: #e8e8e8;
+    --danger: #e74c3c;
+    --gold: #f5c518;
+    --f: -apple-system, BlinkMacSystemFont, 'Segoe UI', Arial, sans-serif;
+  }
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; overflow: hidden; }
+  body { background: var(--bg); color: var(--white); font-family: var(--f); display: flex; flex-direction: column; }
+
+  /* ── LAYOUT: two columns side by side ── */
+  #app { display: flex; flex: 1; overflow: hidden; min-height: 0; }
+
+  /* ── LEFT: ADMIN PANEL ── */
+  #admin {
+    width: 420px;
+    flex-shrink: 0;
+    background: var(--card);
+    border-right: 2px solid var(--blue);
+    display: flex;
+    flex-direction: column;
+    overflow-y: auto;
+    padding: 14px;
+    gap: 14px;
+  }
+
+  .admin-logo-row {
+    display: flex; align-items: center; gap: 10px;
+    padding-bottom: 12px; border-bottom: 1px solid var(--border);
+  }
+  .logo-slot {
+    position: relative; width: 100px; height: 34px; flex-shrink: 0;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .logo-slot img { height: 34px; max-width: 100px; object-fit: contain; display: none; }
+  .logo-slot .lph {
+    border: 1.5px dashed var(--border); border-radius: 4px; width: 100%; height: 100%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 10px; color: var(--muted); cursor: pointer; transition: border-color .15s, color .15s;
+  }
+  .logo-slot .lph:hover { border-color: var(--blue); color: var(--blue); }
+  .logo-slot input[type=file] { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; }
+  .admin-heading { font-size: 14px; font-weight: 900; text-transform: uppercase; letter-spacing: .08em; }
+
+  .slabel { font-size: 9px; font-weight: 800; text-transform: uppercase; letter-spacing: .12em; color: var(--blue); margin-bottom: 6px; }
+
+  .panel { background: var(--bg); border: 1px solid var(--border); border-radius: 7px; padding: 12px 13px; }
+
+  /* classes */
+  .pill-row { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 9px; }
+  .cpill { display: flex; align-items: center; gap: 5px; background: var(--mid); border: 1px solid var(--border); border-radius: 20px; padding: 4px 10px 4px 12px; font-size: 12px; font-weight: 700; }
+  .px { background: none; border: none; cursor: pointer; color: var(--muted); font-size: 15px; line-height: 1; padding: 0; transition: color .1s; }
+  .px:hover { color: var(--danger); }
+  .addrow { display: flex; gap: 7px; }
+  .isml { background: var(--mid); border: 1px solid var(--border); border-radius: 5px; color: var(--white); font-size: 12px; padding: 4px 9px; height: 30px; width: 120px; outline: none; transition: border-color .15s; }
+  .isml:focus { border-color: var(--blue); }
+  .bsm { padding: 0 11px; height: 30px; border-radius: 5px; font-size: 11px; font-weight: 700; cursor: pointer; border: 1px solid var(--border); background: var(--mid); color: var(--off); text-transform: uppercase; letter-spacing: .04em; transition: background .12s, border-color .12s, color .12s; }
+  .bsm.p { background: var(--blue); border-color: var(--blue); color: var(--white); }
+  .bsm.p:hover { background: var(--blue-dk); }
+  .bsm:not(.p):hover { border-color: var(--blue); color: var(--blue); }
+
+  /* entry form */
+  .fgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 8px; }
+  .fg { display: flex; flex-direction: column; gap: 4px; }
+  .fl { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .07em; color: var(--white); }
+  .fi { background: var(--mid); border: 1px solid var(--border); border-radius: 5px; color: var(--white); font-size: 13px; font-weight: 600; padding: 0 10px; height: 36px; outline: none; width: 100%; transition: border-color .15s; }
+  .fi:focus { border-color: var(--blue); }
+  .fi option { background: var(--mid); }
+  .badd { width: 100%; height: 36px; background: var(--blue); border: 2px solid var(--blue); border-radius: 5px; color: var(--white); font-size: 12px; font-weight: 800; cursor: pointer; text-transform: uppercase; letter-spacing: .06em; transition: background .12s; }
+  .badd:hover { background: var(--blue-dk); border-color: var(--blue-dk); }
+  .ferr { font-size: 11px; color: var(--danger); margin-top: 5px; display: none; }
+
+  /* mini leaderboard in admin */
+  .mlb { display: flex; flex-direction: column; gap: 10px; }
+  .mlb-card { background: var(--bg); border: 1px solid var(--border); border-radius: 7px; overflow: hidden; }
+  .mlb-hdr { background: var(--mid); padding: 7px 11px; display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid var(--border); }
+  .mlb-cls { font-size: 12px; font-weight: 800; text-transform: uppercase; letter-spacing: .06em; }
+  .mlb-ct { font-size: 10px; color: var(--muted); font-weight: 600; }
+  .mlb-row { display: grid; grid-template-columns: 22px 1fr auto 16px; align-items: center; gap: 6px; padding: 5px 10px; border-bottom: 1px solid #252525; font-size: 12px; }
+  .mlb-row:last-child { border-bottom: none; }
+  .mlb-med { text-align: center; font-size: 12px; }
+  .mlb-name { font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .mlb-bike { font-size: 10px; color: var(--muted); }
+  .mlb-hp { font-size: 11px; font-weight: 800; color: var(--blue); text-align: right; white-space: nowrap; }
+  .mlb-del { background: none; border: none; cursor: pointer; color: #3a3a3a; font-size: 14px; transition: color .1s; display: flex; align-items: center; }
+  .mlb-del:hover { color: var(--danger); }
+  .mlb-empty { padding: 12px 11px; text-align: center; font-size: 11px; color: var(--muted); font-weight: 600; text-transform: uppercase; letter-spacing: .06em; }
+
+  /* ── RIGHT: TV DISPLAY ── */
+  #tv {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    min-width: 0;
+  }
+
+  .tv-bar {
+    background: var(--card);
+    border-bottom: 3px solid var(--blue);
+    display: grid;
+    grid-template-columns: 160px 1fr 110px;
+    align-items: center;
+    padding: 0 22px;
+    height: 64px;
+    flex-shrink: 0;
+    gap: 16px;
+  }
+  .tv-logobox { height: 46px; display: flex; align-items: center; }
+  .tv-logobox img { height: 46px; max-width: 160px; object-fit: contain; display: none; }
+  .tv-logo-ph { height: 46px; width: 150px; border: 1.5px dashed var(--border); border-radius: 4px; display: flex; align-items: center; justify-content: center; font-size: 10px; color: var(--muted); }
+  .tv-ttl { text-align: center; }
+  .tv-h1 { font-size: 20px; font-weight: 900; text-transform: uppercase; letter-spacing: .08em; line-height: 1; }
+  .tv-h2 { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .13em; color: var(--blue); margin-top: 3px; }
+  .tv-live { display: flex; align-items: center; justify-content: flex-end; gap: 6px; }
+  .dot { width: 9px; height: 9px; border-radius: 50%; background: #22c55e; animation: blink 1.5s infinite; }
+  @keyframes blink { 0%,100%{opacity:1} 50%{opacity:.25} }
+  .live-lbl { font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: .1em; }
+
+  .tv-body { flex: 1; padding: 12px 14px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; align-content: start; overflow: hidden; min-height: 0; }
+
+  .tv-cls-card { background: var(--card); border: 1px solid var(--border); border-radius: 9px; overflow: hidden; display: flex; flex-direction: column; }
+  .tv-cls-hdr { background: var(--blue); padding: 8px 13px; display: flex; align-items: baseline; gap: 7px; flex-shrink: 0; }
+  .tv-cls-name { font-size: 18px; font-weight: 900; text-transform: uppercase; letter-spacing: .08em; }
+  .tv-cls-ct { font-size: 10px; font-weight: 700; color: rgba(255,255,255,.65); text-transform: uppercase; margin-left: auto; }
+
+  .tv-entry { display: grid; grid-template-columns: 28px 1fr auto; align-items: center; gap: 7px; padding: 7px 12px; border-bottom: 1px solid #232323; }
+  .tv-entry:last-child { border-bottom: none; }
+  .tv-entry.p1 { background: rgba(245,197,24,.05); }
+  .tv-med { font-size: 18px; text-align: center; }
+  .tv-rn { font-size: 14px; font-weight: 900; color: var(--muted); text-align: center; }
+  .tv-info { overflow: hidden; }
+  .tv-name { font-size: 16px; font-weight: 800; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .tv-bike { font-size: 12px; font-weight: 700; color: #c0c0c0; text-transform: uppercase; letter-spacing: .03em; margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .tv-hpw { text-align: right; flex-shrink: 0; }
+  .tv-hpv { font-size: 20px; font-weight: 900; color: var(--white); display: block; line-height: 1; }
+  .tv-hpl { font-size: 10px; font-weight: 700; color: #c0c0c0; text-transform: uppercase; letter-spacing: .08em; }
+  .tv-none { padding: 20px 12px; text-align: center; font-size: 12px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .08em; }
+
+  .tv-foot { text-align: center; padding: 4px; font-size: 10px; font-weight: 700; color: var(--muted); letter-spacing: .08em; text-transform: uppercase; border-top: 1px solid var(--border); flex-shrink: 0; }
+  #tv-ts { color: var(--blue); }
+
+  ::-webkit-scrollbar { width: 4px; } ::-webkit-scrollbar-track { background: var(--bg); } ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 2px; }
+
+  #resizer {
+    width: 6px;
+    flex-shrink: 0;
+    background: var(--blue);
+    cursor: col-resize;
+    transition: background 0.15s;
+    position: relative;
+    z-index: 10;
+  }
+  #resizer:hover, #resizer.dragging { background: #39a0ff; }
+  #resizer::after {
+    content: '⋮';
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    color: rgba(255,255,255,0.5);
+    font-size: 16px;
+    pointer-events: none;
+    letter-spacing: -2px;
+  }
+</style>
+</head>
+<body>
+
+<div id="app">
+
+  <!-- ── LEFT: ADMIN ── -->
+  <div id="admin">
+
+    <div class="admin-logo-row">
+      <div class="logo-slot">
+        <div class="lph" id="lph">Upload logo</div>
+        <img id="logo-img" alt="Logo">
+        <input type="file" id="logo-up" accept="image/png,image/jpeg,image/svg+xml" aria-label="Upload logo">
+      </div>
+      <span class="admin-heading">CKM Dyno Days — Admin</span>
+    </div>
+
+    <!-- Classes -->
+    <div class="panel">
+      <div class="slabel">Classes</div>
+      <div class="pill-row" id="pill-row"></div>
+      <div class="addrow">
+        <input type="text" id="new-cls" class="isml" placeholder="e.g. 600cc" maxlength="20">
+        <button class="bsm p" onclick="addCls()">Add</button>
+      </div>
+    </div>
+
+    <!-- Add run -->
+    <div class="panel">
+      <div class="slabel">Add run</div>
+      <div class="fgrid">
+        <div class="fg" style="grid-column:1/-1;"><label class="fl">Rider name</label><input type="text" id="i-name" class="fi" placeholder="First Last" autocomplete="off"></div>
+        <div class="fg"><label class="fl">Class</label><select id="i-cls" class="fi"></select></div>
+        <div class="fg"><label class="fl">Horsepower</label><input type="number" id="i-hp" class="fi" placeholder="142.5" step="0.1" min="1"></div>
+        <div class="fg"><label class="fl">Torque (lb-ft)</label><input type="number" id="i-tq" class="fi" placeholder="89.2" step="0.1" min="1"></div>
+        <div class="fg" style="grid-column:1/-1;"><label class="fl">Bike / make</label><input type="text" id="i-bike" class="fi" placeholder="e.g. Kawasaki ZX6R" autocomplete="off"></div>
+      </div>
+      <button class="badd" onclick="addEntry()">+ Add run</button>
+      <div class="ferr" id="ferr"></div>
+    </div>
+
+    <!-- Mini standings -->
+    <div>
+      <div class="slabel">Standings</div>
+      <div class="mlb" id="mlb"></div>
+    </div>
+
+    <!-- Export -->
+    <div class="panel" style="display:flex;align-items:center;justify-content:space-between;gap:10px;">
+      <div>
+        <div class="slabel" style="margin-bottom:2px;">Export</div>
+        <div style="font-size:11px;color:var(--muted);font-weight:600;">Download all entries as a spreadsheet</div>
+      </div>
+      <button class="bsm p" onclick="exportCSV()" style="white-space:nowrap;height:34px;padding:0 16px;font-size:12px;">&#8595; Export CSV</button>
+    </div>
+
+  </div>
+
+  <div id="resizer"></div>
+
+  <!-- ── RIGHT: TV ── -->
+  <div id="tv">
+    <div class="tv-bar">
+      <div class="tv-logobox">
+        <img id="tv-logo" alt="Logo">
+        <div class="tv-logo-ph" id="tv-logo-ph">Your logo here</div>
+      </div>
+      <div class="tv-ttl">
+        <div class="tv-h1">Dyno Days — Live Leaderboard</div>
+        <div class="tv-h2">Central KY Motorsports &middot; 1050 E New Circle Rd, Lexington KY</div>
+      </div>
+      <div class="tv-live"><div class="dot"></div><span class="live-lbl">Live</span></div>
+    </div>
+    <div class="tv-body" id="tv-body"></div>
+    <div class="tv-foot">Last updated: <span id="tv-ts">—</span></div>
+  </div>
+
+</div>
+
+<script>
+  const SK = 'ckm_dyno_v1';
+  let classes = ['600cc','750cc','1000cc','Cruiser'];
+  let entries = [];
+  let nid = 1;
+  const M = ['🥇','🥈','🥉'];
+
+  function saveState(){
+    try {
+      localStorage.setItem(SK, JSON.stringify({ classes, entries, nid }));
+    } catch(e){}
+  }
+
+  function loadState(){
+    try {
+      const raw = localStorage.getItem(SK);
+      if (!raw) return;
+      const s = JSON.parse(raw);
+      if (s.classes) classes = s.classes;
+      if (s.entries) entries = s.entries;
+      if (s.nid)     nid     = s.nid;
+    } catch(e){}
+  }
+
+  function saveLogo(url){
+    try { localStorage.setItem(SK+'_logo', url); } catch(e){}
+  }
+
+  function loadLogo(){
+    try { return localStorage.getItem(SK+'_logo'); } catch(e){ return null; }
+  }
+
+  function applyLogo(url){
+    if (!url) return;
+    ['logo-img','tv-logo'].forEach(id=>{ const i=document.getElementById(id); i.src=url; i.style.display='block'; });
+    document.getElementById('lph').style.display='none';
+    document.getElementById('tv-logo-ph').style.display='none';
+  }
+
+  function sorted(cls){ return entries.filter(e=>e.cls===cls).sort((a,b)=>b.hp-a.hp); }
+
+  /* LOGO */
+  document.getElementById('logo-up').addEventListener('change', function(e){
+    const f = e.target.files[0]; if(!f) return;
+    const r = new FileReader();
+    r.onload = function(ev){
+      const url = ev.target.result;
+      applyLogo(url);
+      saveLogo(url);
+    };
+    r.readAsDataURL(f);
+  });
+
+  /* CLASSES */
+  function renderPills(){
+    document.getElementById('pill-row').innerHTML = classes.map((c,i)=>
+      `<div class="cpill"><span>${c}</span><button class="px" onclick="delCls(${i})">×</button></div>`
+    ).join('');
+    const sel=document.getElementById('i-cls'), cur=sel.value;
+    sel.innerHTML=classes.map(c=>`<option value="${c}"${c===cur?' selected':''}>${c}</option>`).join('');
+  }
+  function addCls(){
+    const v=document.getElementById('new-cls').value.trim();
+    if(!v||classes.includes(v)) return;
+    classes.push(v); document.getElementById('new-cls').value='';
+    saveState(); renderPills(); render();
+  }
+  document.getElementById('new-cls').addEventListener('keydown',e=>{ if(e.key==='Enter') addCls(); });
+  function delCls(i){
+    const c=classes[i], ct=entries.filter(e=>e.cls===c).length;
+    if(ct&&!confirm(`Remove "${c}"? Deletes ${ct} entr${ct===1?'y':'ies'}.`)) return;
+    entries=entries.filter(e=>e.cls!==c); classes.splice(i,1);
+    saveState(); renderPills(); render();
+  }
+
+  /* ENTRIES */
+  function addEntry(){
+    const name=document.getElementById('i-name').value.trim();
+    const cls=document.getElementById('i-cls').value;
+    const bike=document.getElementById('i-bike').value.trim();
+    const hpR=document.getElementById('i-hp').value;
+    const tqR=document.getElementById('i-tq').value;
+    const err=document.getElementById('ferr');
+    if(!name||!hpR){err.textContent='Name and HP required.';err.style.display='block';return;}
+    const hp=parseFloat(hpR);
+    if(isNaN(hp)||hp<=0){err.textContent='HP must be a positive number.';err.style.display='block';return;}
+    const tq=tqR?parseFloat(tqR):null;
+    err.style.display='none';
+    entries.push({id:nid++,name,cls,bike:bike||'',hp,tq:(!tq||isNaN(tq)||tq<=0)?null:tq});
+    document.getElementById('i-name').value='';
+    document.getElementById('i-bike').value='';
+    document.getElementById('i-hp').value='';
+    document.getElementById('i-tq').value='';
+    document.getElementById('i-name').focus();
+    saveState(); render();
+  }
+  document.getElementById('i-tq').addEventListener('keydown',e=>{if(e.key==='Enter')addEntry();});
+  document.getElementById('i-hp').addEventListener('keydown',e=>{if(e.key==='Enter')document.getElementById('i-tq').focus();});
+  document.getElementById('i-name').addEventListener('keydown',e=>{if(e.key==='Enter')document.getElementById('i-hp').focus();});
+  document.getElementById('i-bike').addEventListener('keydown',e=>{if(e.key==='Enter')document.getElementById('i-hp').focus();});
+
+  function delEntry(id){ entries=entries.filter(e=>e.id!==id); saveState(); render(); }
+
+  /* RENDER BOTH */
+  function render(){
+    renderPills();
+
+    /* admin mini boards */
+    document.getElementById('mlb').innerHTML=classes.map(cls=>{
+      const rs=sorted(cls);
+      return `<div class="mlb-card">
+        <div class="mlb-hdr"><span class="mlb-cls">${cls}</span><span class="mlb-ct">${rs.length} rider${rs.length!==1?'s':''}</span></div>
+        ${rs.length?rs.map((r,i)=>`
+          <div class="mlb-row">
+            <span class="mlb-med">${i<3?M[i]:''}</span>
+            <div><div class="mlb-name">${r.name}</div>${r.bike?`<div class="mlb-bike">${r.bike}</div>`:''}</div>
+            <span class="mlb-hp">${r.hp.toFixed(1)} hp${r.tq?` / ${r.tq.toFixed(1)} lb-ft`:''}</span>
+            <button class="mlb-del" onclick="delEntry(${r.id})">×</button>
+          </div>`).join('')
+        :`<div class="mlb-empty">No entries</div>`}
+      </div>`;
+    }).join('');
+
+    /* tv leaderboard */
+    document.getElementById('tv-body').innerHTML=classes.map(cls=>{
+      const rs=sorted(cls).slice(0,10);
+      const all=sorted(cls).length;
+      return `<div class="tv-cls-card">
+        <div class="tv-cls-hdr"><span class="tv-cls-name">${cls}</span><span class="tv-cls-ct">${all} rider${all!==1?'s':''}</span></div>
+        ${rs.length?rs.map((r,i)=>`
+          <div class="tv-entry${i===0?' p1':''}">
+            ${i<3?`<span class="tv-med">${M[i]}</span>`:`<span class="tv-rn">${i+1}</span>`}
+            <div class="tv-info"><div class="tv-name">${r.name}</div>${r.bike?`<div class="tv-bike">${r.bike}</div>`:''}</div>
+            <div class="tv-hpw">
+              <span style="white-space:nowrap;"><span class="tv-hpv" style="display:inline;">${r.hp.toFixed(1)}</span><span class="tv-hpl" style="font-size:13px;margin-left:3px;">hp</span></span>
+              ${r.tq?`<div class="tv-hpl" style="margin-top:2px;">${r.tq.toFixed(1)} lb-ft</div>`:''}
+            </div>
+          </div>`).join('')
+        :`<div class="tv-none">Awaiting entries</div>`}
+      </div>`;
+    }).join('');
+
+    const now=new Date();
+    document.getElementById('tv-ts').textContent=now.toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit',second:'2-digit'});
+  }
+
+  /* EXPORT CSV */
+  function exportCSV(){
+    if(!entries.length){ alert('No entries to export yet.'); return; }
+    const rows = [['Place','Class','Rider Name','Bike / Make','Horsepower (hp)','Torque (lb-ft)']];
+    classes.forEach(cls=>{
+      sorted(cls).forEach((r,i)=>{
+        rows.push([i+1, cls, r.name, r.bike||'', r.hp.toFixed(1), r.tq!=null?r.tq.toFixed(1):'']);
+      });
+    });
+    const csv = rows.map(r=>r.map(v=>`"${String(v).replace(/"/g,'""')}"`).join(',')).join('\r\n');
+    const a = document.createElement('a');
+    a.href = 'data:text/csv;charset=utf-8,' + encodeURIComponent(csv);
+    a.download = 'CKM_Dyno_Results.csv';
+    a.click();
+  }
+
+  /* RESIZER */
+  (function(){
+    const resizer = document.getElementById('resizer');
+    const admin   = document.getElementById('admin');
+    let dragging  = false, startX = 0, startW = 0;
+
+    resizer.addEventListener('mousedown', function(e){
+      dragging = true;
+      startX   = e.clientX;
+      startW   = admin.offsetWidth;
+      resizer.classList.add('dragging');
+      document.body.style.cursor    = 'col-resize';
+      document.body.style.userSelect = 'none';
+      e.preventDefault();
+    });
+
+    document.addEventListener('mousemove', function(e){
+      if (!dragging) return;
+      const dx  = e.clientX - startX;
+      const newW = Math.min(Math.max(startW + dx, 280), window.innerWidth - 400);
+      admin.style.width = newW + 'px';
+    });
+
+    document.addEventListener('mouseup', function(){
+      if (!dragging) return;
+      dragging = false;
+      resizer.classList.remove('dragging');
+      document.body.style.cursor     = '';
+      document.body.style.userSelect = '';
+    });
+  })();
+
+  /* INIT */
+  loadState();
+  applyLogo(loadLogo());
+  render();
+</script>
+</body>
+</html>
